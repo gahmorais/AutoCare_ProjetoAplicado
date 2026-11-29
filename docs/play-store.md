@@ -94,7 +94,7 @@ antes de enviar, porque a lista muda com a versão do SDK; a do app é a 25.5.0)
 ## Ordem da primeira publicação
 
 1. Conta de organização verificada (D-U-N-S e site).
-2. Secrets do AdMob cadastrados; tag `v1.0.0` → `release.yml` gera AAB, APK e `mapping.txt`.
+2. App e blocos criados no AdMob, IDs no `release.properties`; `scripts/gera-release.sh` gera AAB, APK e `mapping.txt` em `release/1.0.0/`.
 3. Play Console → criar o app → **Play App Signing** ativado (a chave do CI vira a chave de upload).
 4. Teste interno: enviar o AAB **e o `mapping.txt`** (Pacote de app → Explorador → Fazer upload do arquivo de desofuscação).
 5. Preencher a ficha, a segurança dos dados e o conteúdo do app com as respostas acima.

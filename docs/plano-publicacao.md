@@ -49,7 +49,7 @@ exportar/importar** e **monetização por anúncios (AdMob)**.
 - [ ] Apagar no GitHub os secrets antigos (`GOOGLE_SERVICES_JSON_BASE64`, `CLOUDINARY_*`).
 - [ ] Confirmar no Play Console o `targetSdk` mínimo (etapa 9 usou 36).
 - [ ] Pedir o número D-U-N-S da organização (etapa 11; demora dias).
-- [ ] Criar o app no AdMob, os blocos de banner adaptativo e intersticial, e cadastrar `ADMOB_APP_ID`, `ADMOB_BANNER_ID` e `ADMOB_INTERSTITIAL_ID` nos secrets do GitHub (etapa 10). Sem eles o `release.yml` falha.
+- [ ] Criar o app no AdMob, os blocos de banner adaptativo e intersticial, e preencher `ADMOB_APP_ID`, `ADMOB_BANNER_ID` e `ADMOB_INTERSTITIAL_ID` no `release.properties` local (etapa 10). Sem eles o build assinado falha.
 - [ ] Configurar a mensagem de consentimento (GDPR) em AdMob → Privacidade e mensagens; sem ela o UMP não tem formulário a mostrar no EEE.
 - [ ] Criar o gráfico de recursos 1024×500 da ficha da loja (etapa 11).
 
@@ -468,7 +468,7 @@ do Play Console, e está marcado como pendência do responsável pelo app.
 - [x] `release.yml` com os secrets do AdMob (etapa 10). Nenhuma referência aos secrets antigos do Firebase e do Cloudinary.
 - [x] `mapping.txt` mantido como artefato da execução; o envio ao Play Console é manual, a cada AAB, documentado no README ("Enviando ao Play Console").
 - [x] Play App Signing e a guarda do keystore e das senhas fora do GitHub documentados no README.
-- [ ] Primeira versão: tag `v1.0.0`, depois de cadastrar os secrets do AdMob e trocar a URL da política.
+- [ ] Primeira versão 1.0.0 gerada localmente com `scripts/gera-release.sh` (a release saiu do GitHub em 29/11/2026; o CI só verifica o código).
 
 **Play Console**: textos e respostas em [play-store.md](play-store.md)
 - [x] Descrições curta (77/80) e completa, nome (29/30) e categoria.
@@ -483,7 +483,7 @@ do Play Console, e está marcado como pendência do responsável pelo app.
 **Validação**
 - [x] Portão mínimo e de release verdes; 57 testes instrumentados (API 36), incluindo o novo de Perfil → Sobre (mostra a versão e abre a URL da política).
 - [x] A URL da política no app é a que está no ar (HTTP 200 em 26/11/2026).
-- [ ] O AAB assinado pelo `release.yml` é aceito no teste interno sem avisos bloqueantes (target SDK, 16 KB, permissões).
+- [ ] O AAB assinado pelo `scripts/gera-release.sh` é aceito no teste interno sem avisos bloqueantes (target SDK, 16 KB, permissões).
 - [ ] Instalação limpa pela Play num aparelho real: onboarding → veículo → manutenção → notificação → exportar → anúncios de produção aparecendo (sem clicar).
 
 **Commit:** `Prepara a release 1.0.0 para a Play Store`
