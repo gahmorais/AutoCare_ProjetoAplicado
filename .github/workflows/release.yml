@@ -1,15 +1,12 @@
 name: Release
 
-# Disparo por tag `v<versao>` (ex.: v1.2.0). A tag e a fonte da versao: o
-# versionName sai dela e o versionCode do numero da execucao.
+# Disparo por tag `v<versao>` (ex.: v1.2.0). A versao vem de version.properties
+# (o versionCode e calculado dela no app/build.gradle); a tag so e aceita se
+# for igual a ela. Manual: publica a versao do arquivo na ref escolhida.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Versao a publicar, sem o v (ex.: 1.2.0)'
-        required: true
 
 permissions:
   contents: write # necessario para criar a GitHub Release
@@ -46,20 +43,18 @@ jobs:
 
       - name: Determina a versao
         id: versao
-        env:
-          # Via env, e nao interpolado direto no script: `inputs.version` e texto
-          # livre de quem dispara e ${{ }} no corpo do run seria injecao de shell.
-          VERSION_INPUT: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [ -n "$VERSION_INPUT" ]; then
-            versao="$VERSION_INPUT"
-          else
-            versao="${GITHUB_REF_NAME#v}"
-          fi
+          versao=$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' version.properties | tr -d '[:space:]')
           # A versao vira nome de arquivo e de tag; so o que se espera de um semver.
-          if ! printf '%s' "$versao" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-            echo "::error::Versao invalida: '$versao'. Use o formato 1.2.3."
+          if ! printf '%s' "$versao" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error file=version.properties::Versao invalida: '$versao'. Use o formato 1.2.3."
+            exit 1
+          fi
+          # Tag diferente do arquivo publicaria um AAB cujo versionName nao bate
+          # com a Release do GitHub.
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$versao" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME diferente de version.properties ($versao). Crie a tag v$versao."
             exit 1
           fi
           echo "name=$versao" >> "$GITHUB_OUTPUT"
@@ -91,8 +86,6 @@ jobs:
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
           ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
-          VERSION_NAME: ${{ steps.versao.outputs.name }}
-          VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew assembleRelease bundleRelease --stacktrace
 
       - name: Confere que os artefatos estao assinados

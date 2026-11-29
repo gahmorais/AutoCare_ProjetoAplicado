@@ -7,12 +7,39 @@ plugins {
     id 'androidx.room'
 }
 
-// Assinatura e versao da release vem do ambiente, nao do git: a chave nao pode ser
-// versionada e a workflow de release deriva a versao da tag. Sem essas variaveis
-// (build local) o comportamento e o de antes - versao 1/1.0 e APK nao assinado.
-def releaseKeystore = System.getenv('RELEASE_KEYSTORE_PATH')
-def releaseVersionCode = (System.getenv('VERSION_CODE') ?: '1').toInteger()
-def releaseVersionName = System.getenv('VERSION_NAME') ?: '1.0'
+// Assinatura da release vem do ambiente, nao do git: a chave nao pode ser
+// versionada. Sem essas variaveis (build local) o APK de release sai nao assinado.
+//
+// Localmente, as mesmas chaves podem vir de `release.properties` na raiz (fora do
+// git; modelo em release.properties.example). A variavel de ambiente vence o
+// arquivo, entao o CI nao muda. Com RELEASE_KEYSTORE_PATH preenchido no arquivo,
+// todo assembleRelease local passa a ser assinado e exige os IDs do AdMob.
+def releaseProps = new Properties()
+def releasePropsFile = rootProject.file('release.properties')
+if (releasePropsFile.exists()) {
+    releasePropsFile.withInputStream { releaseProps.load(it) }
+}
+def releaseVar = { String name ->
+    def value = System.getenv(name) ?: releaseProps.getProperty(name)
+    value?.trim() ? value.trim() : null
+}
+def releaseKeystore = releaseVar('RELEASE_KEYSTORE_PATH')
+
+// Versao: version.properties e a unica fonte (semver, sobe a cada PR que muda o app;
+// o CI confere). O versionCode sai dela - MAJOR*1.000.000 + MINOR*1.000 + PATCH -
+// para nunca ser esquecido nem descer: semver maior sempre da versionCode maior.
+def versionProps = new Properties()
+rootProject.file('version.properties').withInputStream { versionProps.load(it) }
+def appVersionName = versionProps.getProperty('VERSION_NAME')?.trim()
+def semver = appVersionName =~ /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+if (!semver.matches()) {
+    throw new GradleException("version.properties: VERSION_NAME '${appVersionName}' nao e semver (MAJOR.MINOR.PATCH).")
+}
+def (vMajor, vMinor, vPatch) = (1..3).collect { semver.group(it).toInteger() }
+if (vMinor > 999 || vPatch > 999 || vMajor > 2099) {
+    throw new GradleException("version.properties: ${appVersionName} nao cabe no versionCode (MINOR e PATCH ate 999).")
+}
+def appVersionCode = vMajor * 1_000_000 + vMinor * 1_000 + vPatch
 
 // IDs do AdMob. O debug usa sempre os IDs de teste oficiais do Google. A release
 // assinada (a unica que pode ser publicada) exige os IDs reais do ambiente e
@@ -28,11 +55,11 @@ def admobTestIds = [
 def admobReleaseIds = admobTestIds
 if (releaseKeystore) {
     def envNames = [app: 'ADMOB_APP_ID', banner: 'ADMOB_BANNER_ID', interstitial: 'ADMOB_INTERSTITIAL_ID']
-    def missing = envNames.values().findAll { !System.getenv(it)?.trim() }
+    def missing = envNames.values().findAll { !releaseVar(it) }
     if (missing) {
         throw new GradleException("Release assinada sem ${missing.join(', ')}. Ver a secao CI/CD no README.")
     }
-    admobReleaseIds = envNames.collectEntries { key, name -> [key, System.getenv(name).trim()] }
+    admobReleaseIds = envNames.collectEntries { key, name -> [key, releaseVar(name)] }
     def testIds = envNames.findAll { key, name -> admobReleaseIds[key].startsWith(admobTestPublisher) }.values()
     if (testIds) {
         throw new GradleException("Release assinada com ID de teste do AdMob em ${testIds.join(', ')}.")
@@ -57,10 +84,12 @@ android {
     signingConfigs {
         release {
             if (releaseKeystore) {
-                storeFile file(releaseKeystore)
-                storePassword System.getenv('RELEASE_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('RELEASE_KEY_ALIAS')
-                keyPassword System.getenv('RELEASE_KEY_PASSWORD')
+                // `~` nao e expandido pelo file(); aceita-lo evita um "keystore
+                // nao encontrado" confuso quando o caminho vem do release.properties.
+                storeFile file(releaseKeystore.replaceFirst('^~(?=/|$)', System.getProperty('user.home')))
+                storePassword releaseVar('RELEASE_KEYSTORE_PASSWORD')
+                keyAlias releaseVar('RELEASE_KEY_ALIAS')
+                keyPassword releaseVar('RELEASE_KEY_PASSWORD')
             }
         }
     }
@@ -70,8 +99,8 @@ android {
         minSdk 28
         // Minimo exigido pela Play para upload novo (36 desde agosto de 2026).
         targetSdk 36
-        versionCode releaseVersionCode
-        versionName releaseVersionName
+        versionCode appVersionCode
+        versionName appVersionName
         buildConfigField 'String', 'PRIVACY_POLICY_URL', "\"${privacyPolicyUrl}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

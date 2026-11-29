@@ -20,3 +20,9 @@ node_modules/
 
 # Cache local do Firebase CLI
 .firebase/
+
+# Senhas da chave de upload e IDs do AdMob para a release local (modelo em
+# release.properties.example), e a propria chave caso seja copiada para o repo.
+release.properties
+*.jks
+*.keystore

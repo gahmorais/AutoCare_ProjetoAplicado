@@ -15,6 +15,22 @@ permissions:
   contents: read
 
 jobs:
+  versao:
+    name: Bump de versao (semver)
+    # Regra do projeto: todo PR que muda o app sobe a versao de version.properties.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O script compara com a base (git diff base...HEAD e git show base:).
+          fetch-depth: 0
+
+      - name: Confere a versao contra a base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash .github/scripts/verifica-versao.sh "origin/$BASE_REF"
+
   build:
     name: Testes, lint e APK de debug
     runs-on: ubuntu-latest

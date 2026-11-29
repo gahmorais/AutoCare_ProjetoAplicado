@@ -1,0 +1,21 @@
+# Modelo do release.properties: copie para release.properties (fora do git) e preencha.
+# Cada chave tambem pode vir de uma variavel de ambiente com o mesmo nome, que vence o
+# arquivo - e assim que o release.yml do CI passa os secrets.
+#
+# Com RELEASE_KEYSTORE_PATH preenchido, todo assembleRelease/bundleRelease local sai
+# assinado e exige os tres IDs do AdMob. Deixe-o vazio para voltar ao portao de release
+# sem assinatura (IDs de teste, versao 1/1.0).
+
+# Assinatura (chave de upload da Play). Caminho absoluto; `~/` e aceito.
+RELEASE_KEYSTORE_PATH=
+RELEASE_KEYSTORE_PASSWORD=
+RELEASE_KEY_ALIAS=
+RELEASE_KEY_PASSWORD=
+
+# AdMob -> Apps -> Configuracoes do app (ca-app-pub-...~...) e Blocos de anuncios (ca-app-pub-.../...).
+# IDs de teste do Google (ca-app-pub-3940256099942544) sao recusados na release assinada.
+ADMOB_APP_ID=
+ADMOB_BANNER_ID=
+ADMOB_INTERSTITIAL_ID=
+
+# A versao nao vai aqui: vem de version.properties, versionado no git.
