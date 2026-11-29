@@ -80,44 +80,35 @@ SQLite são stubs no android.jar de teste e qualquer asserção passaria sem exe
 
 ## CI/CD
 
-Três workflows em [`.github/workflows/`](.github/workflows/). O setup comum — JDK 17 e cache do
-Gradle — está na action composta [`.github/actions/setup-android`](.github/actions/setup-android/action.yml).
+O GitHub só **verifica o código**: não há release nem secret lá. O AAB que vai para a Play é gerado
+localmente (ver [Gerando uma release](#gerando-uma-release)).
+
+Dois workflows em [`.github/workflows/`](.github/workflows/), sem nenhum secret, inclusive em PR de fork.
+O setup comum (JDK 17 e cache do Gradle) está na action composta
+[`.github/actions/setup-android`](.github/actions/setup-android/action.yml).
 
 | Workflow | Dispara em | O que faz |
 | --- | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | push na `main`, todo PR | `testDebugUnitTest`, `lintDebug`, `assembleDebug` |
-| [`instrumented-tests.yml`](.github/workflows/instrumented-tests.yml) | 03:00 BRT, manual | `connectedDebugAndroidTest` em emulador, API 28 e 34 |
-| [`release.yml`](.github/workflows/release.yml) | tag `v*`, manual | APK + AAB assinados e GitHub Release |
+| [`ci.yml`](.github/workflows/ci.yml) | push na `main`, todo PR | bump de versão (só PR), `testDebugUnitTest`, `lintDebug`, `assembleDebug` |
+| [`instrumented-tests.yml`](.github/workflows/instrumented-tests.yml) | 03:00 BRT, manual | `connectedDebugAndroidTest` em emulador, API 28 e 36 |
 
-### Secrets
+Os secrets antigos `GOOGLE_SERVICES_JSON_BASE64`, `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_UPLOAD_PRESET` e `FIREBASE_SERVICE_ACCOUNT` não são mais lidos e podem ser apagados.
 
-Só o `release.yml` usa secrets — CI e testes instrumentados rodam sem nenhum, inclusive em PR de
-fork. Configure em *Settings → Secrets and variables → Actions*:
+### Anúncios no debug
 
-| Secret | Como obter |
-| --- | --- |
-| `RELEASE_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
-| `RELEASE_KEYSTORE_PASSWORD` | senha do keystore |
-| `RELEASE_KEY_ALIAS` | alias da chave |
-| `RELEASE_KEY_PASSWORD` | senha da chave |
-| `ADMOB_APP_ID` | AdMob → Apps → Configurações do app → ID do app (`ca-app-pub-…~…`) |
-| `ADMOB_BANNER_ID` | AdMob → Blocos de anúncios → banner adaptativo (`ca-app-pub-…/…`) |
-| `ADMOB_INTERSTITIAL_ID` | AdMob → Blocos de anúncios → intersticial (`ca-app-pub-…/…`) |
-
-Os IDs do AdMob só são lidos na release **assinada**, e o build falha se algum faltar ou for um ID
-de teste do Google. Debug e release sem keystore usam sempre os IDs de teste. Nunca toque em um
-anúncio real do próprio app: o AdMob trata como clique inválido e pode suspender a conta.
+Debug e release sem keystore usam sempre os IDs de teste do AdMob. Nunca toque em um anúncio real do
+próprio app: o AdMob trata como clique inválido e pode suspender a conta.
 
 Para ver o formulário de consentimento como se o aparelho estivesse no EEE (só no debug):
 
 ```sh
-./gradlew installDebug -PumpDebugEea=true
+./gradlew installDebug -PumpDebugEea=true -PumpTestDeviceId=<hash>
 ```
 
-Num aparelho físico, o logcat do UMP mostra o hash a passar em `-PumpTestDeviceId=<hash>`.
-
-Os secrets antigos `GOOGLE_SERVICES_JSON_BASE64`, `CLOUDINARY_CLOUD_NAME`,
-`CLOUDINARY_UPLOAD_PRESET` e `FIREBASE_SERVICE_ACCOUNT` não são mais lidos e podem ser apagados.
+Num aparelho físico, o `<hash>` sai da linha `setTestDeviceIds(Arrays.asList("…"))` que o SDK de
+anúncios escreve no logcat (o UMP não escreve a dele). O hash muda com a chave que assina o app, então
+pegue-o de uma execução do **build de debug**; com o hash errado o formulário simplesmente não aparece.
 
 ### Versionamento
 
@@ -132,57 +123,57 @@ Os secrets antigos `GOOGLE_SERVICES_JSON_BASE64`, `CLOUDINARY_CLOUD_NAME`,
 
 O job **Bump de versão** do [`ci.yml`](.github/workflows/ci.yml) reprova o PR que muda `app/` ou o
 build sem subir a versão, ou que pula, repete ou desce um número
-([`verifica-versao.sh`](.github/scripts/verifica-versao.sh)). PRs só de docs, README ou CI não precisam
-de bump. Para conferir antes do push: `bash .github/scripts/verifica-versao.sh origin/main`.
+([`verifica-versao.sh`](.github/scripts/verifica-versao.sh)). PRs só de docs, README, scripts ou CI não
+precisam de bump. Para conferir antes do push: `bash .github/scripts/verifica-versao.sh origin/main`.
 
 O `versionCode` não é editado à mão: o [`app/build.gradle`](app/build.gradle) calcula
 `MAJOR × 1.000.000 + MINOR × 1.000 + PATCH` (1.4.2 → 1004002), então ele sobe junto e nunca desce.
 
-### Publicando uma versão
+### Gerando uma release
 
-Depois do merge, a tag publica a versão que está no `version.properties`; o `release.yml` recusa
-uma tag diferente dela:
+Uma vez por máquina: copie [`release.properties.example`](release.properties.example) para
+`release.properties` (fora do git) e preencha o caminho do keystore, as senhas e os IDs do AdMob. Cada
+chave também pode vir de uma variável de ambiente com o mesmo nome, que vence o arquivo.
+
+A cada versão, na `main` atualizada e sem mudanças pendentes:
 
 ```sh
-v=v$(sed -n 's/^VERSION_NAME=//p' version.properties)
-git tag "$v" && git push origin "$v"
+scripts/gera-release.sh
 ```
 
-O workflow roda testes e `lintRelease` antes de assinar — a tag pode apontar para um commit que
-nunca passou no CI. Depois de assinar, confere com `apksigner verify` antes de publicar.
+O [script](scripts/gera-release.sh) roda testes, `lintRelease`, `bundleRelease` e `assembleRelease`,
+confere a assinatura do AAB e do APK e arquiva em `release/<versão>/` (fora do git) o
+`autocare-<versão>.aab`, o `.apk`, o `mapping-<versão>.txt`, o `SHA256SUMS` e o `build-info.txt` com o
+commit. Ele recusa gerar com mudanças não commitadas (o AAB tem de corresponder a um commit) e não
+sobrescreve uma versão já gerada.
 
-A assinatura vem de variáveis de ambiente (`RELEASE_KEYSTORE_PATH` e as senhas). **Sem elas o build
-local continua funcionando**, com `app-release-unsigned.apk`.
+O build assinado falha se faltar algum ID do AdMob ou se algum for um ID de teste do Google. Com
+`RELEASE_KEYSTORE_PATH` preenchido, todo `assembleRelease` local sai assinado e exige esses IDs; deixe-o
+vazio para voltar ao portão de release sem assinatura (`app-release-unsigned.apk`, IDs de teste).
 
-Para assinar localmente, copie [`release.properties.example`](release.properties.example) para
-`release.properties` (fora do git) e preencha as mesmas chaves dos secrets, com o caminho do keystore
-no lugar do base64. A variável de ambiente, quando existe, vence o arquivo. Com
-`RELEASE_KEYSTORE_PATH` preenchido, todo `assembleRelease` local sai assinado e exige os IDs do AdMob;
-deixe-o vazio para voltar ao portão sem assinatura.
+Depois de enviar à Play, marque o commit publicado com a tag `v<versão>` (o script imprime o comando).
 
-O `mapping.txt` do R8 vai só para os artefatos da execução (90 dias), fora da Release — é anexo
-público e serve para desofuscar o APK. Sem ele, as stack traces daquela versão ficam ilegíveis
-para sempre, então baixe e guarde antes de expirar.
+**Guarde a pasta `release/<versão>/` fora da máquina.** O `mapping.txt` do R8 é o único jeito de ler as
+stack traces ofuscadas daquela versão; perdido, os crashes dela ficam ilegíveis para sempre.
 
 ### Enviando ao Play Console
 
 A primeira vez segue a ordem de [docs/play-store.md](docs/play-store.md), que também tem a ficha da loja e
 as respostas dos formulários. A cada versão:
 
-1. Baixe o artefato `release-<versão>` da execução do `release.yml` (AAB, APK e `mapping-<versão>.txt`).
-2. Envie o `.aab` numa nova versão do teste interno.
+1. Gere a release com `scripts/gera-release.sh`.
+2. Envie o `release/<versão>/autocare-<versão>.aab` numa nova versão do teste interno.
 3. Envie o `mapping-<versão>.txt` para esse mesmo pacote: *Pacote de app → Explorador de pacotes de app →
    Downloads → Arquivo de desofuscação do ReTrace → Fazer upload*. É ele que deixa legíveis as falhas no
-   Android Vitals. O envio é manual de propósito, para não precisar de uma conta de serviço da Play no CI.
+   Android Vitals.
 4. Teste num aparelho real instalado pela Play e promova para produção.
 
 **Play App Signing:** ativado na criação do app. O Google guarda a chave que assina o que chega aos
-aparelhos, e o keystore do CI passa a ser só a chave de **upload**. Se ele vazar ou se perder, a chave de
+aparelhos, e o keystore local passa a ser só a chave de **upload**. Se ele vazar ou se perder, a chave de
 upload pode ser trocada pelo Console, sem perder o app.
 
-**Keystore e senhas fora do GitHub:** guarde o `release.jks` e as três senhas num gerenciador de senhas
-ou cofre, além dos secrets. Os secrets do GitHub não podem ser lidos de volta; sem uma cópia, a única
-saída é pedir a troca da chave de upload ao Google.
+**Keystore e senhas:** guarde o `.jks` e as senhas num gerenciador de senhas ou cofre, além da máquina
+de build. Sem uma cópia, a única saída é pedir a troca da chave de upload ao Google.
 
 ## Atualizando versões
 

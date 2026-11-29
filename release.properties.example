@@ -1,6 +1,6 @@
 # Modelo do release.properties: copie para release.properties (fora do git) e preencha.
 # Cada chave tambem pode vir de uma variavel de ambiente com o mesmo nome, que vence o
-# arquivo - e assim que o release.yml do CI passa os secrets.
+# arquivo. A release e gerada so localmente, com scripts/gera-release.sh.
 #
 # Com RELEASE_KEYSTORE_PATH preenchido, todo assembleRelease/bundleRelease local sai
 # assinado e exige os tres IDs do AdMob. Deixe-o vazio para voltar ao portao de release

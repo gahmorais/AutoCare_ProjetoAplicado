@@ -26,3 +26,7 @@ node_modules/
 release.properties
 *.jks
 *.keystore
+
+# Saida do scripts/gera-release.sh: AAB, APK e mapping de cada versao publicada.
+# Guarde copia fora da maquina - o mapping e insubstituivel.
+/release/
