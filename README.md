@@ -119,20 +119,46 @@ Num aparelho físico, o logcat do UMP mostra o hash a passar em `-PumpTestDevice
 Os secrets antigos `GOOGLE_SERVICES_JSON_BASE64`, `CLOUDINARY_CLOUD_NAME`,
 `CLOUDINARY_UPLOAD_PRESET` e `FIREBASE_SERVICE_ACCOUNT` não são mais lidos e podem ser apagados.
 
+### Versionamento
+
+**Regra: todo PR que muda o app sobe a versão**, em versionamento semântico, no
+[`version.properties`](version.properties) — a única fonte da versão:
+
+| Sobe | Quando | Exemplo a partir de 1.4.2 |
+| --- | --- | --- |
+| `MAJOR` | quebra compatibilidade: backup que versões antigas não importam, migração sem volta, recurso removido | `2.0.0` |
+| `MINOR` | funcionalidade nova, compatível | `1.5.0` |
+| `PATCH` | correção, ajuste visual, dependência, refatoração | `1.4.3` |
+
+O job **Bump de versão** do [`ci.yml`](.github/workflows/ci.yml) reprova o PR que muda `app/` ou o
+build sem subir a versão, ou que pula, repete ou desce um número
+([`verifica-versao.sh`](.github/scripts/verifica-versao.sh)). PRs só de docs, README ou CI não precisam
+de bump. Para conferir antes do push: `bash .github/scripts/verifica-versao.sh origin/main`.
+
+O `versionCode` não é editado à mão: o [`app/build.gradle`](app/build.gradle) calcula
+`MAJOR × 1.000.000 + MINOR × 1.000 + PATCH` (1.4.2 → 1004002), então ele sobe junto e nunca desce.
+
 ### Publicando uma versão
 
-A tag é a fonte da versão. `versionName` sai dela e `versionCode` do número da execução:
+Depois do merge, a tag publica a versão que está no `version.properties`; o `release.yml` recusa
+uma tag diferente dela:
 
 ```sh
-git tag v1.1.0 && git push origin v1.1.0
+v=v$(sed -n 's/^VERSION_NAME=//p' version.properties)
+git tag "$v" && git push origin "$v"
 ```
 
 O workflow roda testes e `lintRelease` antes de assinar — a tag pode apontar para um commit que
 nunca passou no CI. Depois de assinar, confere com `apksigner verify` antes de publicar.
 
-Para isso funcionar, [`app/build.gradle`](app/build.gradle) lê assinatura e versão de variáveis de
-ambiente (`RELEASE_KEYSTORE_PATH`, `VERSION_NAME`, `VERSION_CODE`). **Sem elas o build local
-continua funcionando**: versão `1`/`1.0` e `app-release-unsigned.apk`.
+A assinatura vem de variáveis de ambiente (`RELEASE_KEYSTORE_PATH` e as senhas). **Sem elas o build
+local continua funcionando**, com `app-release-unsigned.apk`.
+
+Para assinar localmente, copie [`release.properties.example`](release.properties.example) para
+`release.properties` (fora do git) e preencha as mesmas chaves dos secrets, com o caminho do keystore
+no lugar do base64. A variável de ambiente, quando existe, vence o arquivo. Com
+`RELEASE_KEYSTORE_PATH` preenchido, todo `assembleRelease` local sai assinado e exige os IDs do AdMob;
+deixe-o vazio para voltar ao portão sem assinatura.
 
 O `mapping.txt` do R8 vai só para os artefatos da execução (90 dias), fora da Release — é anexo
 público e serve para desofuscar o APK. Sem ele, as stack traces daquela versão ficam ilegíveis
