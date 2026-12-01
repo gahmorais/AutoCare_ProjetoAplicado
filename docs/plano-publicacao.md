@@ -51,7 +51,6 @@ exportar/importar** e **monetização por anúncios (AdMob)**.
 - [ ] Pedir o número D-U-N-S da organização (etapa 11; demora dias).
 - [ ] Criar o app no AdMob, os blocos de banner adaptativo e intersticial, e preencher `ADMOB_APP_ID`, `ADMOB_BANNER_ID` e `ADMOB_INTERSTITIAL_ID` no `release.properties` local (etapa 10). Sem eles o build assinado falha.
 - [ ] Configurar a mensagem de consentimento (GDPR) em AdMob → Privacidade e mensagens; sem ela o UMP não tem formulário a mostrar no EEE.
-- [ ] Criar o gráfico de recursos 1024×500 da ficha da loja (etapa 11).
 
 **Sobras conhecidas:** nenhuma. As quatro do [plano-sobras.md](plano-sobras.md) foram corrigidas nos PRs #10 a #13, e o crash da aba Veículos com veículo sem distância média (achado na etapa 10) no PR `fix/veiculo-sem-distancia`.
 
@@ -473,7 +472,7 @@ do Play Console, e está marcado como pendência do responsável pelo app.
 **Play Console**: textos e respostas em [play-store.md](play-store.md)
 - [x] Descrições curta (77/80) e completa, nome (29/30) e categoria.
 - [x] Ícone 512×512 (`app/src/main/ic_autocare_logo-playstore.png`) e 5 capturas de celular em `docs/play-store/capturas/`, com dois perfis e sem anúncio (build `-PsemAnuncios=true`).
-- [ ] Gráfico de recursos 1024×500, a criar.
+- [x] Gráfico de recursos 1024×500 em `docs/play-store/grafico-recursos.png`, regerável por `docs/play-store/gera-grafico-recursos.py`.
 - [x] Respostas de Segurança dos dados, anúncios, ID de publicidade, público-alvo 18+, classificação de conteúdo e acesso ao app.
 - [ ] Conferir a tabela de dados do SDK com a página oficial do Google para a versão 25.5.0 antes de enviar.
 - [ ] **Conta de organização:** D-U-N-S, verificação da organização e do site.

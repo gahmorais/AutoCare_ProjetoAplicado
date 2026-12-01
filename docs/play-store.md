@@ -50,7 +50,7 @@ de enviar a versão.
 | Recurso | Formato | Origem |
 | --- | --- | --- |
 | Ícone | 512 × 512 PNG, 32 bits | `app/src/main/ic_autocare_logo-playstore.png` |
-| Gráfico de recursos | 1024 × 500 PNG ou JPEG, sem transparência | **a criar** |
+| Gráfico de recursos | 1024 × 500 PNG ou JPEG, sem transparência | `docs/play-store/grafico-recursos.png`, gerado por `docs/play-store/gera-grafico-recursos.py` (logo, Montserrat e paleta do app, com as capturas 1 e 2) |
 | Capturas de celular | 2 a 8, PNG ou JPEG, 1080 × 2400 | `docs/play-store/capturas/` |
 
 As capturas foram feitas no emulador (API 36), com o build `./gradlew installDebug -PsemAnuncios=true`
